@@ -43,6 +43,9 @@ class FacetedSearchMixin:
                 'lookup': 'exact',           # optional, default 'exact'
                 'type': 'choice' | 'array',  # 'choice' = regular field,
                                              # 'array'  = ArraySubquery / ArrayField
+                'count': callable,           # optional: count(pks_queryset) ->
+                                             # [{'value': v, 'count': n}, ...];
+                                             # replaces the generic counting
             },
         }
 
@@ -298,14 +301,18 @@ class FacetedSearchMixin:
         for key, config in self.get_facet_fields().items():
             selected = self._get_selected(key)
             temp_qs = self.apply_facet_filters_except(filtered_qs, exclude_facet=key)
-            fields = _facet_source_fields(config)
-            if not fields:
-                continue
-            ftype = config.get("type", "choice")
-            if ftype not in ("choice", "array"):
-                continue
-
-            value_counts = self._facet_value_counts(temp_qs, fields, ftype)
+            if "count" in config:
+                # custom counter: gets the pks of the filtered objects, returns
+                # [{alias: value, "count": n}, ...] sorted by -count, value
+                value_counts = config["count"](temp_qs.values("pk"))
+            else:
+                fields = _facet_source_fields(config)
+                if not fields:
+                    continue
+                ftype = config.get("type", "choice")
+                if ftype not in ("choice", "array"):
+                    continue
+                value_counts = self._facet_value_counts(temp_qs, fields, ftype)
             facets[key] = {
                 "label": config["label"],
                 "field_name": alias,
