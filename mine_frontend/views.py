@@ -772,28 +772,23 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
             .distinct()
         )
         memb_dates = OeawMitgliedschaft.objects.filter(subj_object_id=OuterRef("id"))
-        klasse_ids = Institution.objects.filter(
-            id=OuterRef("obj_object_id"), typ="Klasse"
-        ).values_list("id", flat=True)
-        insts_academy = Institution.objects.filter(
-            id=OuterRef("obj_object_id"), akademie_institution=True
-        ).values_list("id", flat=True)
+        klasse_ids = Institution.objects.filter(typ="Klasse").values("pk")
+        insts_academy = Institution.objects.filter(akademie_institution=True).values(
+            "pk"
+        )
         func_presidium = (
             PositionAn.objects.filter(
                 subj_object_id=OuterRef("id"),
                 position__in=POSITIONEN_PRES,
-            )
-            .annotate(academy_inst=Subquery(klasse_ids))
-            .filter(
-                academy_inst__isnull=False,
+                obj_object_id__in=klasse_ids,
             )
             .values_list("position")
             .distinct()
         )
         insts = (
-            PositionAn.objects.filter(subj_object_id=OuterRef("id"))
-            .annotate(academy_inst=Subquery(insts_academy))
-            .filter(academy_inst__isnull=False)
+            PositionAn.objects.filter(
+                subj_object_id=OuterRef("id"), obj_object_id__in=insts_academy
+            )
             .values_list("obj_object_id", flat=True)
             .distinct()
         )
@@ -801,15 +796,8 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
             PositionAn.objects.filter(
                 subj_object_id=OuterRef("id"),
                 position__in=POSITIONEN_KURATOR,
+                obj_object_id__in=insts_academy,
             )
-            .annotate(
-                akad_inst=Subquery(
-                    Institution.objects.filter(
-                        pk=OuterRef("obj_object_id"), akademie_institution=True
-                    ).values("pk")[:1]
-                )
-            )
-            .filter(akad_inst__isnull=False)
             .values_list("position")
             .distinct()
         )
