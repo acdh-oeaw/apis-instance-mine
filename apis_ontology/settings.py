@@ -25,13 +25,6 @@ STATICFILES_FINDERS = [
     "django.contrib.staticfiles.finders.AppDirectoriesFinder",
     "sass_processor.finders.CssFinder",
 ]
-# SASS_ROOT = os.path.join(BASE_DIR, "mine_frontend", "static", "theme", "css")
-# STORAGES = {
-#    "sass_processor": {
-#        "ROOT": SASS_ROOT,
-#    }
-# }
-#
 CSP_DEFAULT_SRC = CSP_DEFAULT_SRC + (  # noqa: F405
     "*.jquery.com",
     "*.googleapis.com",
