@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -42,7 +42,7 @@ wheels = [
 
 [[package]]
 name = "apis-acdhch-default-settings"
-version = "2.23.0"
+version = "2.25.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "apis-acdhch-django-auditlog" },
@@ -64,12 +64,13 @@ dependencies = [
     { name = "opentelemetry-instrumentation-psycopg" },
     { name = "opentelemetry-instrumentation-psycopg2" },
     { name = "opentelemetry-instrumentation-wsgi" },
+    { name = "rdflib" },
     { name = "requests" },
     { name = "whitenoise" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/18/ba/ab5d32f1050bca395ca273060751b646dd5be7cfdcb6d103257e8c7c7376/apis_acdhch_default_settings-2.23.0.tar.gz", hash = "sha256:f2322f31d0978cf16e58cefbdad57bf18be4f068799d704488ec94cf021597db", size = 16840, upload-time = "2026-09-08T08:20:32.846Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/58/a0/6152e60d26f5cc41054be4faa797ee601cf60d379e97fb19c3117e584b20/apis_acdhch_default_settings-2.25.0.tar.gz", hash = "sha256:664cdb5adda82c0bfe1cf72a812d73ff47355e25a569fed52294826e0e4a462b", size = 17960, upload-time = "2026-12-15T10:57:45.761Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/03/5b/2d1a25fc85eae3ea426c1299088f3209890e6706a5b90c19c97f0f2a2f55/apis_acdhch_default_settings-2.23.0-py3-none-any.whl", hash = "sha256:8356f4680e2cf4cafe525d5d9df0f3074bcbe2d24f1587229a2c4031fe62b040", size = 12307, upload-time = "2026-09-08T08:20:31.733Z" },
+    { url = "https://files.pythonhosted.org/packages/9a/64/0338c73c4dc6ec2ee6b73d6c60e5e62da5a7820bd9b2afe30af9b84f11ab/apis_acdhch_default_settings-2.25.0-py3-none-any.whl", hash = "sha256:98f6a1375236ca624ce47b4ce113ea9c20837d656716287c8e786f318c19981b", size = 13242, upload-time = "2026-12-15T10:57:44.484Z" },
 ]
 
 [[package]]
@@ -99,7 +100,7 @@ wheels = [
 
 [[package]]
 name = "apis-core-rdf"
-version = "0.69.1"
+version = "0.76.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "acdh-arche-assets" },
@@ -121,9 +122,9 @@ dependencies = [
     { name = "rdflib" },
     { name = "tablib" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/50/42/2babcd4e7ff9ce3a178ff0a99f19755a95c7721fe764bb493ee64306c17d/apis_core_rdf-0.69.1.tar.gz", hash = "sha256:89bf5512ae8d62f918362312e56fcd6b45a8860dbd5b2f27d45ea61d592cec62", size = 348030, upload-time = "2026-09-24T09:50:31.997Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/91/2c/a92b21c44ff3f395058ce3a482f4cfa9316bb674b75e3b1ac7b029f2125e/apis_core_rdf-0.76.0.tar.gz", hash = "sha256:f174d93e71f639e494e7065f28d4244dc84a081f5a4302963d3250f24961d71f", size = 394536, upload-time = "2026-12-15T08:57:03.725Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bc/6c/2b65df17f360b6eedb795655a9366f4160f0adac202c094ae24fdc6f1d0c/apis_core_rdf-0.69.1-py3-none-any.whl", hash = "sha256:fdc1fd5ea1099f86ef555a3eef04679b867377ee1367a85f79d291091eb24502", size = 315154, upload-time = "2026-09-24T09:50:30.166Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/04/0e5b57b9cd51af2078527b8e826f399ef057c738e2eb7154b9cc53a5482b/apis_core_rdf-0.76.0-py3-none-any.whl", hash = "sha256:a164d755d71176c459606c32b0fd544e89c85a65a9382556efb6e37ed21dcdb0", size = 332633, upload-time = "2026-12-15T08:57:02.162Z" },
 ]
 
 [[package]]
@@ -859,6 +860,19 @@ wheels = [
 ]
 
 [[package]]
+name = "libsass"
+version = "0.23.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/b4/ab091585eaa77299558e3289ca206846aefc123fb320b5656ab2542c20ad/libsass-0.23.0.tar.gz", hash = "sha256:6f209955ede26684e76912caf329f4ccb57e4a043fd77fe0e7348dd9574f1880", size = 316068, upload-time = "2024-01-06T18:53:05.404Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e5/13/fc1bea1de880ca935137183727c7d4dd921c4128fc08b8ddc3698ba5a8a3/libsass-0.23.0-cp38-abi3-macosx_11_0_x86_64.whl", hash = "sha256:34cae047cbbfc4ffa832a61cbb110f3c95f5471c6170c842d3fed161e40814dc", size = 1086783, upload-time = "2024-01-06T19:02:38.903Z" },
+    { url = "https://files.pythonhosted.org/packages/55/2f/6af938651ff3aec0a0b00742209df1172bc297fa73531f292801693b7315/libsass-0.23.0-cp38-abi3-macosx_14_0_arm64.whl", hash = "sha256:ea97d1b45cdc2fc3590cb9d7b60f1d8915d3ce17a98c1f2d4dd47ee0d9c68ce6", size = 982759, upload-time = "2024-01-06T19:02:41.331Z" },
+    { url = "https://files.pythonhosted.org/packages/fd/5a/eb5b62641df0459a3291fc206cf5bd669c0feed7814dded8edef4ade8512/libsass-0.23.0-cp38-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.whl", hash = "sha256:4a218406d605f325d234e4678bd57126a66a88841cb95bee2caeafdc6f138306", size = 9444543, upload-time = "2024-01-06T19:02:43.191Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/fc/275783f5120970d859ae37d04b6a60c13bdec2aa4294b9dfa8a37b5c2513/libsass-0.23.0-cp38-abi3-win32.whl", hash = "sha256:31e86d92a5c7a551df844b72d83fc2b5e50abc6fbbb31e296f7bebd6489ed1b4", size = 775481, upload-time = "2024-01-06T19:02:46.05Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/20/caf3c7cf2432d85263119798c45221ddf67bdd7dae8f626d14ff8db04040/libsass-0.23.0-cp38-abi3-win_amd64.whl", hash = "sha256:a2ec85d819f353cbe807432d7275d653710d12b08ec7ef61c124a580a8352f3c", size = 872914, upload-time = "2024-01-06T19:02:47.61Z" },
+]
+
+[[package]]
 name = "mine-2025"
 version = "0.1.0"
 source = { editable = "." }
@@ -881,14 +895,15 @@ dev = [
     { name = "deptry" },
     { name = "django-extensions" },
     { name = "djlint" },
+    { name = "libsass" },
     { name = "ruff" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "apis-acdhch-default-settings", specifier = ">=2.23.0,<2.24" },
+    { name = "apis-acdhch-default-settings", specifier = ">=2.25.0,<2.26" },
     { name = "apis-acdhch-django-invite", specifier = ">=0.2.0" },
-    { name = "apis-core-rdf", specifier = ">=0.69.1,<0.70" },
+    { name = "apis-core-rdf", specifier = ">=0.76.0,<0.77" },
     { name = "django", specifier = ">=6.1,<6.2" },
     { name = "django-compressor", specifier = ">=4.6.0" },
     { name = "django-interval", specifier = ">=0.5.4,<0.6" },
@@ -904,6 +919,7 @@ dev = [
     { name = "deptry", specifier = ">=0.12,<0.25" },
     { name = "django-extensions", specifier = ">=4.1" },
     { name = "djlint", specifier = "==1.36.4" },
+    { name = "libsass", specifier = ">=0.23.0" },
     { name = "ruff", specifier = ">=0.5.0,<0.12.0" },
 ]
 
