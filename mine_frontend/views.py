@@ -34,7 +34,6 @@ from apis_ontology.models import (
     Bild,
     EhrentitelVonInstitution,
     ErwaehntIn,
-    Fach,
     GeborenIn,
     GestorbenIn,
     Gewinnt,
@@ -544,19 +543,27 @@ class InstitutionIndexView(LoginRequiredMixin, TemplateView):
 
 
 def oestat_label(field):
-    """ÖSTAT code "Physik, Astronomie (1030)" -> "Physik, Astronomie".
-
-    The Cast keeps it varchar (regexp_replace returns text), so arrays of it
-    stay varchar[] and the array __contains filter still type-matches.
-    """
+    """ÖSTAT code "Physik, Astronomie (1030)" -> "Physik, Astronomie"."""
     return Cast(
         Func(F(field), Value(r" \([0-9]+\)$"), Value(""), function="regexp_replace"),
         output_field=CharField(),
     )
 
 
-# Facet counters: one join + GROUP BY on the relation table instead of a
-# per-person ArraySubquery that is unnested and counted.
+# Facets and filters on relations query the relation tables directly: filters
+# as EXISTS, counts as one join + GROUP BY. Filtering on per-person computed
+# arrays (ArraySubquery) instead gives Postgres no row estimates and very slow
+# plans as soon as a value is selected.
+def relation_filter(model, value_field, **filters):
+    """filter_func: persons with a `model` relation whose `value_field` is one of the selected values."""
+
+    def filter_func(queryset, config, values, request):
+        rel = model.objects.filter(subj_object_id=OuterRef("pk"), **filters)
+        return queryset.filter(Exists(rel.filter(**{f"{value_field}__in": values})))
+
+    return filter_func
+
+
 def relation_counter(model, value_field, **filters):
     def count(person_pks):
         return (
@@ -583,6 +590,34 @@ def faecher_counter(person_pks):
     return sorted(rows, key=lambda r: (-r["count"], r["value"]))
 
 
+def faecher_filter(queryset, config, values, request):
+    """Persons with one of the selected Fach labels in an Ausbildung or Position."""
+    match = [
+        Exists(
+            model.objects.annotate(fach_label=oestat_label("fach__oestat")).filter(
+                subj_object_id=OuterRef("pk"), fach_label__in=values
+            )
+        )
+        for model in (AusbildungAn, PositionAn)
+    ]
+    return queryset.filter(match[0] | match[1])
+
+
+def relation_facet(model, value_field, **filters):
+    """filter_func + count for a facet on a relation, from one definition."""
+    return {
+        "filter_func": relation_filter(model, value_field, **filters),
+        "count": relation_counter(model, value_field, **filters),
+    }
+
+
+KLASSEN = Institution.objects.filter(typ="Klasse").values("pk")
+AKADEMIE_INSTITUTIONEN = Institution.objects.filter(akademie_institution=True).values(
+    "pk"
+)
+AKADEMIEPREISE = Preis.objects.filter(academy_prize=True).values("pk")
+
+
 class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView):
     table_class = SearchResultTable
     template_name = "mine_frontend/search_result.html"
@@ -597,37 +632,27 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
         },
         "membership": {
             "label": "Mitgliedschaft",
-            "field": "memberships",
-            "lookup": "exact",
             "type": "array",
-            "count": relation_counter(OeawMitgliedschaft, "mitgliedschaft"),
+            **relation_facet(OeawMitgliedschaft, "mitgliedschaft"),
         },
         "acad_func": {
             "label": "Funktionen im Präsidium",
-            "field": "acad_func",
-            "lookup": "exact",
             "type": "array",
-            # must match func_presidium in get_base_queryset
-            "count": relation_counter(
+            **relation_facet(
                 PositionAn,
                 "position",
                 position__in=POSITIONEN_PRES,
-                obj_object_id__in=Institution.objects.filter(typ="Klasse").values("pk"),
+                obj_object_id__in=KLASSEN,
             ),
         },
         "kurator_func": {
             "label": "Kurator-Funktionen",
-            "field": "kurator_func",
-            "lookup": "exact",
             "type": "array",
-            # must match kurator_func in get_base_queryset
-            "count": relation_counter(
+            **relation_facet(
                 PositionAn,
                 "position",
                 position__in=POSITIONEN_KURATOR,
-                obj_object_id__in=Institution.objects.filter(
-                    akademie_institution=True
-                ).values("pk"),
+                obj_object_id__in=AKADEMIE_INSTITUTIONEN,
             ),
         },
         "gender": {
@@ -638,8 +663,8 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
         },
         "faecher": {
             "label": "Fach",
-            "lookups": [("exact", "faecher_position"), ("exact", "faecher_ausbildung")],
             "type": "array",
+            "filter_func": faecher_filter,
             "count": faecher_counter,
         },
         "profession": {
@@ -674,48 +699,34 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
         "institute": {
             "label": "ÖAW Institute",
             "param": "akademiefunktionen",
-            "lookups": [
-                (
-                    "exact",
-                    "institute",
-                ),
-            ],
+            "filter_func": relation_filter(
+                PositionAn, "obj_object_id", obj_object_id__in=AKADEMIE_INSTITUTIONEN
+            ),
             "type": "array",
             "model_resolve": "institution",
         },
         "geburtsort": {
             "label": "Geburtsort",
             "param": "geburtsort",
-            "lookups": [
-                (
-                    "exact",
-                    "geburtsorte",
-                ),
-            ],
+            "filter_func": relation_filter(GeborenIn, "obj_object_id"),
             "type": "array",
             "model_resolve": "ort",
         },
         "sterbeort": {
             "label": "Sterbesort",
             "param": "sterbeort",
-            "lookups": [
-                (
-                    "exact",
-                    "sterbeorte",
-                ),
-            ],
+            "filter_func": relation_filter(GestorbenIn, "obj_object_id"),
             "type": "array",
             "model_resolve": "ort",
         },
         "ausbildunginst": {
             "label": "Ausbildung an (Universitäten)",
             "param": "ausbildunginst",
-            "lookups": [
-                (
-                    "exact",
-                    "ausbildunginst",
-                ),
-            ],
+            "filter_func": relation_filter(
+                AusbildungAn,
+                "obj_object_id",
+                typ__in=["Studium", "Promotion", "Habilitation"],
+            ),
             "type": "array",
             "model_resolve": "institution",
         },
@@ -795,24 +806,16 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
         "akademiepreise": {
             "label": "Akademiepreise erhalten",
             "param": "akademiepreise",
-            "lookups": [
-                (
-                    "exact",
-                    "akademiepreise",
-                ),
-            ],
+            "filter_func": relation_filter(
+                Gewinnt, "obj_object_id", obj_object_id__in=AKADEMIEPREISE
+            ),
             "type": "array",
             "model_resolve": "preis",
         },
         "wiss_austausch": {
             "label": "Wissenschaftsaustausch in",
             "param": "wiss_austausch",
-            "lookups": [
-                (
-                    "exact",
-                    "wiss_austausch",
-                ),
-            ],
+            "filter_func": relation_filter(WissenschaftsaustauschIn, "obj_object_id"),
             "type": "array",
             "model_resolve": "ort",
         },
@@ -826,45 +829,6 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
             .distinct()
         )
         memb_dates = OeawMitgliedschaft.objects.filter(subj_object_id=OuterRef("id"))
-        klasse_ids = Institution.objects.filter(typ="Klasse").values("pk")
-        insts_academy = Institution.objects.filter(akademie_institution=True).values(
-            "pk"
-        )
-        func_presidium = (
-            PositionAn.objects.filter(
-                subj_object_id=OuterRef("id"),
-                position__in=POSITIONEN_PRES,
-                obj_object_id__in=klasse_ids,
-            )
-            .values_list("position")
-            .distinct()
-        )
-        insts = (
-            PositionAn.objects.filter(
-                subj_object_id=OuterRef("id"), obj_object_id__in=insts_academy
-            )
-            .values_list("obj_object_id", flat=True)
-            .distinct()
-        )
-        kurator_func = (
-            PositionAn.objects.filter(
-                subj_object_id=OuterRef("id"),
-                position__in=POSITIONEN_KURATOR,
-                obj_object_id__in=insts_academy,
-            )
-            .values_list("position")
-            .distinct()
-        )
-        geburts_orte = GeborenIn.objects.filter(
-            subj_object_id=OuterRef("id")
-        ).values_list("obj_object_id", flat=True)
-        sterbe_orte = GestorbenIn.objects.filter(
-            subj_object_id=OuterRef("id")
-        ).values_list("obj_object_id", flat=True)
-        ausbildung_inst = AusbildungAn.objects.filter(
-            subj_object_id=OuterRef("id"),
-            typ__in=["Studium", "Promotion", "Habilitation"],
-        ).values_list("obj_object_id", flat=True)
         nsdap_id = Institution.objects.filter(
             label="Nationalsozialistische Deutsche Arbeiterpartei"
         ).values_list("id", flat=True)
@@ -888,48 +852,12 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
         ehrenzeichen = Gewinnt.objects.filter(
             subj_object_id=OuterRef("pk"), obj_object_id=174
         )
-        akademiepreise = Preis.objects.filter(academy_prize=True).values_list(
-            "id", flat=True
-        )
-        akadp_won = Gewinnt.objects.filter(
-            subj_object_id=OuterRef("pk"), obj_object_id__in=akademiepreise
-        ).values_list("obj_object_id", flat=True)
-        wiss_austausch = WissenschaftsaustauschIn.objects.filter(
-            subj_object_id=OuterRef("pk")
-        ).values_list("obj_object_id", flat=True)
-
-        # clean ÖSTAT labels so facet value, URL parameter and the array
-        # __contains filter stay in sync with faecher_counter
-        oestat_fach = (
-            Fach.objects.filter(pk=OuterRef("fach_id"))
-            .annotate(fach_label_clean=oestat_label("oestat"))
-            .values("fach_label_clean")
-        )
-
-        fach_ausbildung = (
-            AusbildungAn.objects.filter(subj_object_id=OuterRef("pk"))
-            .annotate(fach_label=Subquery(oestat_fach[:1]))
-            .values("fach_label")
-        )
-        fach_position = (
-            PositionAn.objects.filter(subj_object_id=OuterRef("pk"))
-            .annotate(fach_label=Subquery(oestat_fach[:1]))
-            .values("fach_label")
-        )
-
+        # relation facets/filters don't need annotations: see relation_filter
         p = Person.objects_mine.filter(
             mitglied=True,
         ).annotate(
-            memberships=ArraySubquery(memb),
-            acad_func=ArraySubquery(func_presidium),
-            kurator_func=ArraySubquery(kurator_func),
+            memberships=ArraySubquery(memb),  # table column
             search_labels=Concat("forename", Value(" "), "surname"),
-            institute=ArraySubquery(insts),
-            geburtsorte=ArraySubquery(geburts_orte),
-            faecher_ausbildung=ArraySubquery(fach_ausbildung),
-            faecher_position=ArraySubquery(fach_position),
-            sterbeorte=ArraySubquery(sterbe_orte),
-            ausbildunginst=ArraySubquery(ausbildung_inst),
             min_date_memb=Subquery(
                 memb_dates.order_by("beginn_date_from").values("beginn_date_from")[:1]
             ),
@@ -945,8 +873,6 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
             ehrenzeichen=Case(
                 When(Exists(ehrenzeichen), then=Value(True)), default=Value(False)
             ),
-            akademiepreise=ArraySubquery(akadp_won),
-            wiss_austausch=ArraySubquery(wiss_austausch),
         )
         return p
 
