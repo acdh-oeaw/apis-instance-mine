@@ -143,7 +143,7 @@ class OEAWMemberDetailView(LoginRequiredMixin, generic.DetailView):
             subj_object_id=self.object.id
         ).prefetch_related("obj")
         inst_akad = Institution.objects.filter(pk=OuterRef("obj_object_id"))
-        career = (
+        career = list(
             PositionAn.objects.filter(subj_object_id=self.object.id)
             .select_related("fach")
             .annotate(
@@ -158,83 +158,70 @@ class OEAWMemberDetailView(LoginRequiredMixin, generic.DetailView):
             .order_by("_sort_date")
             .prefetch_related("obj")
         )
-        context["career"] = career.exclude(_inst_akad=True)
-        context["career_akad"] = {}
+        context["career"] = [p for p in career if p._inst_akad is False]
+        akad = [p for p in career if p._inst_akad is True]
+        leading_insts = [
+            "gesamtakademie",
+            "junge akademie",
+            "junge kurie",
+            "mathematisch-naturwissenschaftliche klasse",
+            "philosophisch-historische klasse",
+        ]
 
-        pres = career.exclude(_inst_akad=False).filter(
-            position="Präsident(in)",
-            _inst_name__in=[
-                "gesamtakademie",
-                "junge akademie",
-                "junge kurie",
-                "mathematisch-naturwissenschaftliche klasse",
-                "philosophisch-historische klasse",
-            ],
-        )
-        viz_pres = career.exclude(_inst_akad=False).filter(
-            position="Vizepräsident(in)",
-            _inst_name__in=[
-                "gesamtakademie",
-                "junge akademie",
-                "junge kurie",
-                "mathematisch-naturwissenschaftliche klasse",
-                "philosophisch-historische klasse",
-            ],
-        )
-        sek = career.exclude(_inst_akad=False).filter(
-            position="Sekretär(in)",
-            _inst_name__in=[
-                "gesamtakademie",
-                "junge akademie",
-                "junge kurie",
-                "mathematisch-naturwissenschaftliche klasse",
-                "philosophisch-historische klasse",
-            ],
-        )
-        gen_sek = career.exclude(_inst_akad=False).filter(
-            position="Generalsekretär(in)",
-            _inst_name__in=[
-                "gesamtakademie",
-                "junge akademie",
-                "junge kurie",
-                "mathematisch-naturwissenschaftliche klasse",
-                "philosophisch-historische klasse",
-            ],
-        )
-        class_func = career.filter(
-            position__in=["Sekretär(in) Klasse", "Präsident(in) Klasse"]
-        ).order_by("position")
-        obm = career.exclude(_inst_akad=False).filter(
-            position="Obmann/Obfrau (Kommission)"
-        )
-        kom_mitgl = career.exclude(_inst_akad=False).filter(
-            position__in=["Kommissionsmitglied", "Mitglied"]
-        )
+        def leading(position):
+            return [
+                p
+                for p in akad
+                if p.position == position and p._inst_name in leading_insts
+            ]
 
-        pos_other_inst = (
-            career.exclude(_inst_akad=False)
-            .exclude(position="Sekretär(in)")
-            .exclude(position="Sekretär(in) Klasse")
-            .exclude(position="Präsident(in)")
-            .exclude(position="Präsident(in) Klasse")
-            .exclude(position="Vizepräsident(in)")
-            .exclude(position="Kommissionsmitglied")
-            .exclude(position="Mitglied")
-            .exclude(position="Obmann/Obfrau (Kommission)")
-            .exclude(position="Delegierte(r)")
-            .exclude(position="Generalsekretär(in)")
+        pres = leading("Präsident(in)")
+        viz_pres = leading("Vizepräsident(in)")
+        sek = leading("Sekretär(in)")
+        gen_sek = leading("Generalsekretär(in)")
+        class_func = sorted(  # stable: keeps date order within a position
+            (
+                p
+                for p in career
+                if p.position in ["Sekretär(in) Klasse", "Präsident(in) Klasse"]
+            ),
+            key=lambda p: p.position,
         )
-        proposed_success = OeawMitgliedschaft.objects.filter(
-            vorgeschlagen_von=self.object.id
-        ).prefetch_related("obj", "subj")
-        proposed_unsuccess = NichtGewaehlt.objects.filter(
-            vorgeschlagen_von=self.object.id
-        ).prefetch_related("obj", "subj")
-        delegations = career.filter(_inst_typ="Delegation")
+        obm = [p for p in akad if p.position == "Obmann/Obfrau (Kommission)"]
+        kom_mitgl = [
+            p for p in akad if p.position in ["Kommissionsmitglied", "Mitglied"]
+        ]
+        pos_other_inst = [
+            p
+            for p in akad
+            if p.position
+            not in [
+                "Sekretär(in)",
+                "Sekretär(in) Klasse",
+                "Präsident(in)",
+                "Präsident(in) Klasse",
+                "Vizepräsident(in)",
+                "Kommissionsmitglied",
+                "Mitglied",
+                "Obmann/Obfrau (Kommission)",
+                "Delegierte(r)",
+                "Generalsekretär(in)",
+            ]
+        ]
+        proposed_success = list(
+            OeawMitgliedschaft.objects.filter(
+                vorgeschlagen_von=self.object.id
+            ).prefetch_related("obj", "subj")
+        )
+        proposed_unsuccess = list(
+            NichtGewaehlt.objects.filter(
+                vorgeschlagen_von=self.object.id
+            ).prefetch_related("obj", "subj")
+        )
+        delegations = [p for p in career if p._inst_typ == "Delegation"]
 
         if any(
-            qs.exists()
-            for qs in [
+            [
                 pres,
                 viz_pres,
                 sek,
@@ -278,7 +265,7 @@ class OEAWMemberDetailView(LoginRequiredMixin, generic.DetailView):
             .order_by("datum_date_sort")
         )
         inst_member = Institution.objects.filter(pk=OuterRef("obj_object_id"))
-        member = (
+        member = list(
             Mitglied.objects.filter(subj_object_id=self.object.id)
             .annotate(
                 _inst_kind=inst_member.values("typ"),
@@ -287,8 +274,15 @@ class OEAWMemberDetailView(LoginRequiredMixin, generic.DetailView):
             .order_by("beginn_date_sort")
             .prefetch_related("obj")
         )
-        context["memb_akad"] = member.filter(_inst_kind="Akademie (Ausland)")
-        context["nazi"] = member.filter(_inst_label__icontains="nationalsozialistisch")
+        context["memb_akad"] = [
+            m for m in member if m._inst_kind == "Akademie (Ausland)"
+        ]
+        # mirrors icontains: UPPER(label) LIKE UPPER('%...%')
+        context["nazi"] = [
+            m
+            for m in member
+            if "NATIONALSOZIALISTISCH" in (m._inst_label or "").upper()
+        ]
         nekrolog = Werk.objects.filter(pk=OuterRef("obj_object_id"))
         aut_nekro_pre = (
             AutorVon.objects.filter(subj_object_id=self.object.id)
