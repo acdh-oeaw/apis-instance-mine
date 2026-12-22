@@ -912,7 +912,7 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["total_counts"] = context["object_list"].count()
+        context["total_counts"] = context["table"].paginator.count
         return context
 
     def get_queryset(self):
@@ -1012,7 +1012,7 @@ class InstitutionResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTable
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["css_postfix"] = "-institutions"
-        context["total_counts"] = context["object_list"].count()
+        context["total_counts"] = context["table"].paginator.count
         return context
 
 
