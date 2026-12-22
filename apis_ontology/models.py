@@ -5,11 +5,10 @@ from functools import cache
 from crum import get_current_request, get_current_user
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
-from django.contrib.postgres.expressions import ArraySubquery
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import OuterRef
+from django.db.models import Exists, OuterRef
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from django_interval.fields import FuzzyDateParserField
@@ -28,16 +27,15 @@ from mine_frontend.utils import MyImgProxy
 class MineFrontendManager(models.Manager):
     def get_queryset(self):
         user = get_current_user()
-        qs = super().get_queryset().all()
+        qs = super().get_queryset()
         if user is None or user.is_staff:
-            q_params = {}
-        else:
-            q_params = {"_coll_labels": ["published"]}
-        col = SkosCollectionContentObject.objects.filter(
-            content_type=ContentType.objects.get_for_model(qs.model),
+            return qs
+        published = SkosCollectionContentObject.objects.filter(
+            content_type=ContentType.objects.get_for_model(self.model),
             object_id=OuterRef("pk"),
-        ).values("collection__name")
-        return qs.annotate(_coll_labels=ArraySubquery(col)).filter(**q_params)
+            collection__name="published",
+        )
+        return qs.filter(Exists(published))
 
 
 def published_ids(model) -> set[int]:
