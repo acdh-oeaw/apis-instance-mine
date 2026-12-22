@@ -1,6 +1,7 @@
 import datetime
 import os
 import re
+from collections import Counter
 
 import requests
 from django.conf import settings
@@ -9,6 +10,7 @@ from django.contrib.postgres.expressions import ArraySubquery
 from django.db.models import (
     Case,
     CharField,
+    Count,
     Exists,
     F,
     Func,
@@ -547,6 +549,46 @@ class InstitutionIndexView(LoginRequiredMixin, TemplateView):
         return context
 
 
+def oestat_label(field):
+    """ÖSTAT code "Physik, Astronomie (1030)" -> "Physik, Astronomie".
+
+    The Cast keeps it varchar (regexp_replace returns text), so arrays of it
+    stay varchar[] and the array __contains filter still type-matches.
+    """
+    return Cast(
+        Func(F(field), Value(r" \([0-9]+\)$"), Value(""), function="regexp_replace"),
+        output_field=CharField(),
+    )
+
+
+# Facet counters: one join + GROUP BY on the relation table instead of a
+# per-person ArraySubquery that is unnested and counted.
+def relation_counter(model, value_field, **filters):
+    def count(person_pks):
+        return (
+            model.objects.filter(subj_object_id__in=person_pks, **filters)
+            .values(value=F(value_field))
+            .annotate(count=Count("subj_object_id", distinct=True))
+            .order_by("-count", "value")
+        )
+
+    return count
+
+
+def faecher_counter(person_pks):
+    """Persons per Fach, over Ausbildung and Position; empty labels dropped."""
+    rows = set()
+    for model in (AusbildungAn, PositionAn):
+        rows.update(
+            model.objects.filter(subj_object_id__in=person_pks)
+            .annotate(value=oestat_label("fach__oestat"))
+            .values_list("value", "subj_object_id")
+        )
+    counts = Counter(value for value, _ in rows if value)
+    rows = [{"value": v, "count": n} for v, n in counts.items()]
+    return sorted(rows, key=lambda r: (-r["count"], r["value"]))
+
+
 class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView):
     table_class = SearchResultTable
     template_name = "mine_frontend/search_result.html"
@@ -564,18 +606,35 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
             "field": "memberships",
             "lookup": "exact",
             "type": "array",
+            "count": relation_counter(OeawMitgliedschaft, "mitgliedschaft"),
         },
         "acad_func": {
             "label": "Funktionen im Präsidium",
             "field": "acad_func",
             "lookup": "exact",
             "type": "array",
+            # must match func_presidium in get_base_queryset
+            "count": relation_counter(
+                PositionAn,
+                "position",
+                position__in=POSITIONEN_PRES,
+                obj_object_id__in=Institution.objects.filter(typ="Klasse").values("pk"),
+            ),
         },
         "kurator_func": {
             "label": "Kurator-Funktionen",
             "field": "kurator_func",
             "lookup": "exact",
             "type": "array",
+            # must match kurator_func in get_base_queryset
+            "count": relation_counter(
+                PositionAn,
+                "position",
+                position__in=POSITIONEN_KURATOR,
+                obj_object_id__in=Institution.objects.filter(
+                    akademie_institution=True
+                ).values("pk"),
+            ),
         },
         "gender": {
             "label": "Geschlecht",
@@ -587,6 +646,7 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
             "label": "Fach",
             "lookups": [("exact", "faecher_position"), ("exact", "faecher_ausbildung")],
             "type": "array",
+            "count": faecher_counter,
         },
         "profession": {
             "label": "Beruf",
@@ -844,25 +904,11 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
             subj_object_id=OuterRef("pk")
         ).values_list("obj_object_id", flat=True)
 
-        # ÖSTAT codes look like "Physik, Astronomie (1030)"; strip the
-        # trailing " (code)" so the Fach facet shows clean labels and the
-        # value used for counting, the URL parameter and the array
-        # __contains filter all stay in sync.  The Cast to varchar keeps
-        # the resulting array typed varchar[] (regexp_replace returns
-        # text), so the array __contains filter still type-matches.
+        # clean ÖSTAT labels so facet value, URL parameter and the array
+        # __contains filter stay in sync with faecher_counter
         oestat_fach = (
             Fach.objects.filter(pk=OuterRef("fach_id"))
-            .annotate(
-                fach_label_clean=Cast(
-                    Func(
-                        F("oestat"),
-                        Value(r" \([0-9]+\)$"),
-                        Value(""),
-                        function="regexp_replace",
-                    ),
-                    output_field=CharField(),
-                )
-            )
+            .annotate(fach_label_clean=oestat_label("oestat"))
             .values("fach_label_clean")
         )
 
