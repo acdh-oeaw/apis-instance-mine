@@ -96,6 +96,5 @@ class SearchResultInstitutionTable(tables.Table):
     class Meta:
         fields = ("name", "art", "beginn", "ende")
         attrs = {"class": "table table-hover custom-table bg-mine"}
-        # template_name = "mine_frontend/custom_results_table.html"
         # row_attrs = {"data-member": lambda record: record.academy_member}
         empty_text = "Keine Ergebnisse"
