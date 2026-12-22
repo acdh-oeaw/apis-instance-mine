@@ -2,7 +2,7 @@ import csv
 import os
 from functools import cache
 
-from crum import get_current_user
+from crum import get_current_request, get_current_user
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.expressions import ArraySubquery
@@ -16,7 +16,7 @@ from django_interval.fields import FuzzyDateParserField
 from django_json_editor_field.fields import JSONEditorField
 
 from apis_core.apis_entities.models import AbstractEntity
-from apis_core.collections.models import SkosCollection, SkosCollectionContentObject
+from apis_core.collections.models import SkosCollectionContentObject
 from apis_core.entities.abc import E21_Person, E53_Place, E74_Group
 from apis_core.generic.abc import GenericModel
 from apis_core.history.models import VersionMixin
@@ -40,18 +40,30 @@ class MineFrontendManager(models.Manager):
         return qs.annotate(_coll_labels=ArraySubquery(col)).filter(**q_params)
 
 
+def published_ids(model) -> set[int]:
+    """Pks of `model` in the 'published' collection, cached on the current request."""
+    request = get_current_request()
+    cache = getattr(request, "_mine_published_ids", None)
+    if cache is None:
+        cache = {}
+        if request is not None:
+            request._mine_published_ids = cache
+    ct = ContentType.objects.get_for_model(model)
+    if ct.pk not in cache:
+        cache[ct.pk] = set(
+            SkosCollectionContentObject.objects.filter(
+                content_type=ct, collection__name="published"
+            ).values_list("object_id", flat=True)
+        )
+    return cache[ct.pk]
+
+
 class MineFrontendAllowedObjectsMixin(models.Model):
     def is_allowed(self):
         user = get_current_user()
         if user is None or user.is_staff:
             return True
-        else:
-            if "published" in [
-                x.name for x in SkosCollection.objects.by_instance(self)
-            ]:
-                return True
-            else:
-                return False
+        return self.pk in published_ids(type(self))
 
     class Meta:
         abstract = True
