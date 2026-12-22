@@ -1,6 +1,7 @@
 from django.db.models import F, Func
 from django.db.models.aggregates import Count
 from django.db.models.query_utils import Q
+from django.utils.functional import cached_property
 
 
 def _facet_source_fields(config):
@@ -97,6 +98,10 @@ class FacetedSearchMixin:
     def get_base_queryset(self):
         """Override to provide the base queryset before any filtering."""
         return self.get_queryset()
+
+    @cached_property
+    def base_queryset(self):
+        return self.get_base_queryset()
 
     @staticmethod
     def _build_q(field, lookup, values):
@@ -292,7 +297,7 @@ class FacetedSearchMixin:
     def get_facet_counts(self, base_queryset=None):
         """Calculate facet counts for all defined facets."""
         if base_queryset is None:
-            base_queryset = self.get_base_queryset()
+            base_queryset = self.base_queryset
 
         filtered_qs = self.apply_non_facet_filters(base_queryset)
         facets = {}
@@ -343,7 +348,7 @@ class FacetedSearchMixin:
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        base_qs = self.get_base_queryset()
+        base_qs = self.base_queryset
         context["filters"] = self.get_filters()
         context["facets"] = self.get_facet_counts(base_qs)
         context["has_active_filters"] = any(
