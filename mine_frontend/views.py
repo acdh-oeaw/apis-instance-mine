@@ -963,7 +963,7 @@ class PersonResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTableView)
 
     def get_queryset(self):
         """Get the final filtered queryset for the table"""
-        qs = self.get_base_queryset()
+        qs = self.base_queryset
 
         qs = self.apply_non_facet_filters(qs)
 
@@ -1047,7 +1047,7 @@ class InstitutionResultsView(FacetedSearchMixin, LoginRequiredMixin, SingleTable
 
     def get_queryset(self):
         """Get the final filtered queryset for the table"""
-        qs = self.get_base_queryset()
+        qs = self.base_queryset
 
         qs = self.apply_non_facet_filters(qs)
 
